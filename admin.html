@@ -183,6 +183,56 @@ body{background:var(--negro);color:var(--crema);font-family:var(--font-body);min
 /* Notas */
 .cita-notas{font-size:.75rem;color:var(--gris-claro);margin-top:4px;font-style:italic}
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ── CALENDARIO DE DISPONIBILIDAD ── */
+.agenda{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:48px}
+.ag-caja{background:var(--negro-medio);border:1px solid var(--gris);border-radius:var(--radius-lg);padding:20px}
+.ag-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-weight:600}
+.ag-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.ag-grid span{font-size:.7rem;color:var(--gris-claro)}
+.ag-dia,.ag-nav,.ag-hora{background:none;border:1px solid var(--gris);color:var(--crema);border-radius:var(--radius);cursor:pointer;font-family:var(--font-body)}
+.ag-nav{width:32px;height:32px}
+.ag-dia{padding:6px 0;font-size:.85rem}
+.ag-dia small{display:block;font-size:.65rem;color:var(--dorado);min-height:1em}
+.ag-dia.lleno small{color:var(--rojo)}
+.ag-dia.activo{border-color:var(--dorado);background:rgba(201,168,76,.15)}
+.ag-horas{display:flex;flex-direction:column;gap:8px}
+.ag-hora{display:flex;justify-content:space-between;gap:8px;padding:10px 14px;font-size:.85rem;text-align:left}
+.ag-hora.ocupada{border-color:rgba(224,112,112,.5);background:rgba(224,112,112,.1)}
+.ag-hora:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:768px){.agenda{grid-template-columns:1fr}}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 @media(max-width:768px){
   .cita-card{grid-template-columns:1fr 1fr;gap:12px}
   .cita-acciones{flex-direction:row;align-items:center}
@@ -245,6 +295,50 @@ body{background:var(--negro);color:var(--crema);font-family:var(--font-body);min
       </div>
     </div>
 
+
+
+
+
+
+
+
+
+<!-- Calendario de disponibilidad -->
+<div class="agenda">
+  <div class="ag-caja">
+    <div class="ag-head">
+      <button class="ag-nav" onclick="cambiarMesAgenda(-1)">‹</button>
+      <span id="ag-titulo"></span>
+      <button class="ag-nav" onclick="cambiarMesAgenda(1)">›</button>
+    </div>
+    <div class="ag-grid" id="ag-grid"></div>
+  </div>
+  <div class="ag-caja">
+    <div class="ag-head" id="ag-fecha"></div>
+    <div class="ag-horas" id="ag-horas"></div>
+  </div>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     <!-- Filtros -->
     <div class="filtros">
       <button class="filtro-btn activo" onclick="filtrar('todas',this)">Todas</button>
@@ -282,7 +376,7 @@ body{background:var(--negro);color:var(--crema);font-family:var(--font-body);min
 <!-- Firebase -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, getDocs, deleteDoc, doc, updateDoc, orderBy, query } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, getDocs, addDoc, deleteDoc, doc, updateDoc, orderBy, query } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyAEVDcgT8iAH0tFv9WzeXpofNBJETDfsUQ",
@@ -301,6 +395,22 @@ body{background:var(--negro);color:var(--crema);font-family:var(--font-body);min
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   };
+
+
+
+
+
+
+window._fbGuardarCita = async (cita) => {
+  await addDoc(collection(db, 'citas'), cita);
+};
+
+
+
+
+
+
+
 
   window._fbBorrarCita = async (id) => {
     await deleteDoc(doc(db, 'citas', id));
@@ -406,6 +516,26 @@ function buscar(val) {
   renderCitas();
 }
 
+
+
+
+
+
+
+
+// Convierte "3:30 PM" a minutos para poder ordenar
+function minutos(h) {
+  const [time, period] = (h || '12:00 AM').split(' ');
+  const [hh, mm] = time.split(':').map(Number);
+  return ((hh % 12) + (period === 'PM' ? 12 : 0)) * 60 + mm;
+}
+
+
+
+
+
+
+
 function getCitasFiltradas() {
   const hoy    = new Date();
   const keyHoy = fechaKey(hoy);
@@ -429,10 +559,24 @@ function getCitasFiltradas() {
     );
   }
 
+
+
+
+  citas.sort((a, b) => {
+    const fa = a.fechaKey || '', fb = b.fechaKey || '';
+    const pasadaA = fa < keyHoy, pasadaB = fb < keyHoy;
+    if (pasadaA !== pasadaB) return pasadaA ? 1 : -1;           // pasadas al final
+    if (fa !== fb) return pasadaA ? fb.localeCompare(fa) : fa.localeCompare(fb);
+    return minutos(a.hora) - minutos(b.hora);                   // mismo día: por hora
+  });
+
+
+
   return citas;
 }
 
 function renderCitas() {
+    renderAgenda();
   const hoy    = new Date();
   const keyHoy = fechaKey(hoy);
   const citas  = getCitasFiltradas();
@@ -516,6 +660,169 @@ async function confirmarBorrar() {
     console.error(err);
   }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+// ── CALENDARIO DE DISPONIBILIDAD ──
+// Deben ser las mismas horas que tiene la web
+const HORAS_SEMANA = ['3:30 PM','4:00 PM','4:30 PM','5:00 PM','5:30 PM','6:00 PM','6:30 PM','7:00 PM'];
+const HORAS_FINDE  = ['10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','1:00 PM','1:30 PM','2:00 PM','2:30 PM','3:00 PM','3:30 PM','4:00 PM','4:30 PM','5:00 PM'];
+const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+let diaAgenda = new Date();
+let mesAgenda = new Date(diaAgenda.getFullYear(), diaAgenda.getMonth(), 1);
+
+function horasDelDia(d) {
+  return (d.getDay() === 0 || d.getDay() === 6) ? HORAS_FINDE : HORAS_SEMANA;
+}
+
+function cambiarMesAgenda(n) {
+  mesAgenda.setMonth(mesAgenda.getMonth() + n);
+  renderAgenda();
+}
+
+function renderAgenda() {
+  const año = mesAgenda.getFullYear(), mes = mesAgenda.getMonth();
+  document.getElementById('ag-titulo').textContent = MESES[mes] + ' ' + año;
+  const grid = document.getElementById('ag-grid');
+  grid.innerHTML = ['L','M','M','J','V','S','D'].map(d => `<span>${d}</span>`).join('');
+
+  const vacios = (new Date(año, mes, 1).getDay() + 6) % 7;
+  for (let i = 0; i < vacios; i++) grid.appendChild(document.createElement('span'));
+
+  const total = new Date(año, mes + 1, 0).getDate();
+  for (let n = 1; n <= total; n++) {
+    const d = new Date(año, mes, n);
+    const ocupadas = new Set(todasLasCitas.filter(c => c.fechaKey === fechaKey(d)).map(c => c.hora));
+    const btn = document.createElement('button');
+    btn.className = 'ag-dia';
+    if (horasDelDia(d).every(h => ocupadas.has(h))) btn.classList.add('lleno');
+    if (fechaKey(d) === fechaKey(diaAgenda)) btn.classList.add('activo');
+    btn.innerHTML = `${n}<small>${ocupadas.size || ''}</small>`;
+    btn.onclick = () => { diaAgenda = d; renderAgenda(); };
+    grid.appendChild(btn);
+  }
+  renderHorasAgenda();
+}
+
+function renderHorasAgenda() {
+  const key = fechaKey(diaAgenda);
+  const pasado = key < fechaKey(new Date());
+  const delDia = todasLasCitas.filter(c => c.fechaKey === key);
+  // Incluye citas viejas que estén fuera del horario actual
+  const horas = [...new Set([...horasDelDia(diaAgenda), ...delDia.map(c => c.hora)])]
+    .sort((a, b) => minutos(a) - minutos(b));
+
+  document.getElementById('ag-fecha').textContent =
+    diaAgenda.toLocaleDateString('es-PR', { weekday:'long', day:'numeric', month:'long' });
+  const cont = document.getElementById('ag-horas');
+  cont.innerHTML = '';
+
+  const fila = (texto, estado, ocupada, accion) => {
+    const btn = document.createElement('button');
+    btn.className = 'ag-hora' + (ocupada ? ' ocupada' : '');
+    const a = document.createElement('strong'), b = document.createElement('span');
+    a.textContent = texto;
+    b.textContent = estado;
+    btn.append(a, b);
+    if (accion) btn.onclick = accion; else btn.disabled = true;
+    cont.appendChild(btn);
+  };
+
+  
+
+
+
+
+  const ahora = new Date();
+  horas.forEach(h => {
+    const inicio = new Date(diaAgenda);
+    inicio.setHours(0, minutos(h), 0, 0);
+    const yaPaso = inicio <= ahora;
+    const citas = delDia.filter(c => c.hora === h);
+
+    if (citas.length) {
+      citas.forEach(c => fila(h, `${c.nombre} · ${yaPaso ? 'Ya pasó' : 'Cancelar'}`, true,
+        yaPaso ? null : () => abrirModal(c.id)));
+    } else {
+      fila(h, yaPaso ? 'Ya pasó' : 'Libre · Reservar', yaPaso,
+        yaPaso ? null : () => bloquearHora(key, h));
+    }
+  });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+async function bloquearHora(key, hora) {
+  const nombre = prompt(`Reservar ${hora}. Nombre del cliente (opcional):`, '');
+  if (nombre === null) return; // tocó Cancelar
+
+  try {
+    // Revisa que nadie la haya reservado desde la web mientras tanto
+    todasLasCitas = await window._fbCargarCitas();
+    if (todasLasCitas.some(c => c.fechaKey === key && c.hora === hora)) {
+      alert('Esa hora ya fue reservada.');
+    } else {
+      const [a, m, d] = key.split('-').map(Number);
+      await window._fbGuardarCita({
+        nombre: nombre.trim() || 'Reservado por Yavid',
+        email: '', telefono: '', notas: 'Ninguna', precio: '',
+        servicio: 'Reserva manual',
+        fecha: `${d} de ${MESES[m - 1]} de ${a}`,
+        fechaKey: key, hora: hora,
+        referencia: 'ADMIN',
+        creadoEn: new Date().toISOString()
+      });
+      todasLasCitas = await window._fbCargarCitas();
+    }
+    actualizarEstadisticas();
+    renderCitas();
+  } catch (err) {
+    alert('Error al reservar la hora.');
+    console.error(err);
+  }
+}
+
+
+
+
+
+
+
+
+
+setInterval(renderHorasAgenda, 60000);
+
+
+
+
+
+
+
+
+
 
 // Cerrar modal al hacer clic fuera
 document.getElementById('modal-borrar').addEventListener('click', function(e) {
