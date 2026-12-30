@@ -655,6 +655,10 @@ ul{list-style:none}
               <div class="campo span-2"><label>Notas adicionales</label><textarea id="f-notas" placeholder="Cuéntanos algo que deba saber el barbero…"></textarea></div>
             </div>
             <p style="font-size:.75rem;color:var(--gris-claro);margin-top:16px">* Campos obligatorios.</p>
+            <label style="display:flex;gap:10px;margin-top:12px;font-size:.85rem">
+                <input type="checkbox" id="f-acepto"/>
+                <span>He leído la <a onclick="showPage('privacidad')" style="color:var(--dorado);cursor:pointer;text-decoration:underline">política de privacidad</a> y acepto el uso de mis datos para la cita.</span>
+              </label>
             <div class="form-nav">
               <button class="btn btn-outline" onclick="irAPaso(2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="15 18 9 12 15 6"/></svg> Anterior</button>
               <button class="btn btn-primary" onclick="confirmarReserva()">Confirmar reserva ✓</button>
@@ -668,7 +672,7 @@ ul{list-style:none}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
               </div>
               <h2>¡Cita confirmada!</h2>
-              <p>Hemos reservado tu cita, <strong id="conf-nombre"></strong>. Recibirás un recordatorio el día anterior.</p>
+              <p>Hemos reservado tu cita, <strong id="conf-nombre"></strong></p>
               <div class="confirmacion-detalles">
                 <p class="resumen-titulo" style="text-align:left;margin-bottom:16px">Resumen de tu reserva</p>
                 <div class="resumen-item"><span class="resumen-label">Referencia</span><span class="resumen-valor" id="conf-ref"></span></div>
@@ -709,6 +713,51 @@ ul{list-style:none}
 
 </div><!-- /page-reserva -->
 
+
+
+
+
+
+
+
+
+
+
+
+
+<div id="page-privacidad" class="page">
+  <section style="padding:130px 0 80px">
+    <div class="container" style="max-width:720px;line-height:1.8">
+      <h1 class="section-title">Política de privacidad</h1>
+      <p><strong>Vigente desde:</strong> [1 de enero del 2027]</p>
+      <p><strong>Qué recopilamos:</strong> nombre, apellido, teléfono, email, notas y los datos de tu cita.</p>
+      <p><strong>Para qué:</strong> reservar, confirmar y administrar tu cita.</p>
+      <p><strong>Con quién se comparten:</strong> usamos Google Firebase para guardar las citas y EmailJS para enviar los correos. El mapa y las fuentes de Google pueden recibir datos técnicos, como tu dirección IP. No vendemos tus datos.</p>
+      <p><strong>Cuánto tiempo:</strong> guardamos las citas hasta [1 mes] y luego se borran.</p>
+      <p><strong>Ver, corregir o borrar tus datos:</strong> escribe a yavidbarber@gmail.com.</p>
+      <p><strong>Cambios:</strong> se publicarán en esta página con su nueva fecha de vigencia.</p>
+    </div>
+  </section>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <!-- FOOTER (compartido) -->
 <footer class="footer">
   <div class="container">
@@ -725,6 +774,7 @@ ul{list-style:none}
           <li><a onclick="showPage('home');scrollToSection('galeria')">Galería</a></li>
           <li><a onclick="showPage('home');scrollToSection('contacto')">Contacto</a></li>
           <li><a onclick="showPage('reserva')">Reservar cita</a></li>
+          <li><a onclick="showPage('privacidad')">Política de privacidad</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -1004,7 +1054,10 @@ function siguientePaso(desde) {
 }
 
 async function confirmarReserva() {
-    
+    if (!document.getElementById('f-acepto').checked) {
+    alert('Debes aceptar la política de privacidad.');
+    return;
+  }  
   const n     = document.getElementById('f-nombre').value.trim();
   const a     = document.getElementById('f-apellido').value.trim();
   const t     = document.getElementById('f-telefono').value.trim();
