@@ -8,10 +8,19 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400&family=Inter:wght@300;400;500;600&family=Dancing+Script:wght@700&display=swap" rel="stylesheet"/>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script>emailjs.init('u7HrGCej8fd0zOXc1');</script>
+
+
+
+
+
+
+
+
 <!-- Firebase -->
+
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, doc, getDocs, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyAEVDcgT8iAH0tFv9WzeXpofNBJETDfsUQ",
@@ -25,20 +34,62 @@
   const app = initializeApp(firebaseConfig);
   const db  = getFirestore(app);
 
-  // Exponer funciones al scope global para que el resto del JS las use
+  // Guarda la cita (privada) y marca la hora como ocupada (pública), juntas
   window._fbGuardarCita = async (cita) => {
-    return await addDoc(collection(db, 'citas'), cita);
+    const lote = writeBatch(db);
+    lote.set(doc(collection(db, 'citas')), cita);
+    lote.set(doc(db, 'ocupadas', cita.fechaKey + '_' + cita.hora), { fechaKey: cita.fechaKey, hora: cita.hora });
+    await lote.commit();
   };
 
+  // La web ya no lee las citas, solo las horas ocupadas
   window._fbObtenerHorasOcupadas = async (fechaKey) => {
-    const q = query(collection(db, 'citas'), where('fechaKey', '==', fechaKey));
+    const q = query(collection(db, 'ocupadas'), where('fechaKey', '==', fechaKey));
     const snap = await getDocs(q);
     return snap.docs.map(d => d.data().hora);
   };
 
   window._firebaseReady = true;
-  console.log('Firebase conectado ✅');
 </script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <style>
 /* ── TOKENS ── */
 :root {
@@ -658,7 +709,6 @@ ul{list-style:none}
 
 </div><!-- /page-reserva -->
 
-
 <!-- FOOTER (compartido) -->
 <footer class="footer">
   <div class="container">
@@ -954,6 +1004,7 @@ function siguientePaso(desde) {
 }
 
 async function confirmarReserva() {
+    
   const n     = document.getElementById('f-nombre').value.trim();
   const a     = document.getElementById('f-apellido').value.trim();
   const t     = document.getElementById('f-telefono').value.trim();

@@ -252,6 +252,7 @@ body{background:var(--negro);color:var(--crema);font-family:var(--font-body);min
   <div class="login-box">
     <div class="login-logo">Yavid <span>Barber</span></div>
     <p class="login-sub">Panel de administración</p>
+    <input type="email" id="email-input" placeholder="Correo" autocomplete="username" style="margin-bottom:12px;letter-spacing:normal"/>
     <input type="password" id="pwd-input" placeholder="Contraseña" onkeydown="if(event.key==='Enter')login()"/>
     <button class="login-btn" onclick="login()">Entrar</button>
     <p class="login-error" id="login-error">Contraseña incorrecta</p>
@@ -373,10 +374,26 @@ body{background:var(--negro);color:var(--crema);font-family:var(--font-body);min
   </div>
 </div>
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 <!-- Firebase -->
+
+
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, getDocs, addDoc, deleteDoc, doc, updateDoc, orderBy, query } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, doc, setDoc, updateDoc, orderBy, query, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyAEVDcgT8iAH0tFv9WzeXpofNBJETDfsUQ",
@@ -387,57 +404,123 @@ body{background:var(--negro);color:var(--crema);font-family:var(--font-body);min
     appId: "1:530881576659:web:a5d06131ba41e71be8de26"
   };
 
-  const app = initializeApp(firebaseConfig);
-  const db  = getFirestore(app);
+  const app  = initializeApp(firebaseConfig);
+  const db   = getFirestore(app);
+  const auth = getAuth(app);
 
-  window._fbCargarCitas = async () => {
-    const q    = query(collection(db, 'citas'), orderBy('creadoEn', 'desc'));
-    const snap = await getDocs(q);
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  let citas = [];
+  let dejarDeEscuchar = null;
+  const sincronizadas = new Set();
+  const espacio = c => c.fechaKey + '_' + c.hora;
+
+  // Marca como ocupadas las citas de hoy en adelante (incluye las viejas)
+  function sincronizar() {
+    const d = new Date();
+    const hoy = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    citas.filter(c => c.fechaKey >= hoy && c.hora && !sincronizadas.has(espacio(c))).forEach(c => {
+      sincronizadas.add(espacio(c));
+      setDoc(doc(db, 'ocupadas', espacio(c)), { fechaKey: c.fechaKey, hora: c.hora })
+        .catch(err => { sincronizadas.delete(espacio(c)); console.error(err); });
+    });
+  }
+
+  window._fbEntrar = (email, clave) => signInWithEmailAndPassword(auth, email, clave);
+  window._fbSalir  = () => signOut(auth);
+
+  // Se entra solo si la sesión quedó guardada, y las citas se actualizan solas
+  onAuthStateChanged(auth, user => {
+    if (dejarDeEscuchar) { dejarDeEscuchar(); dejarDeEscuchar = null; }
+    citas = [];
+    sincronizadas.clear();
+    window.mostrarPanel(!!user);
+    if (!user) return;
+    dejarDeEscuchar = onSnapshot(query(collection(db, 'citas'), orderBy('creadoEn', 'desc')), snap => {
+      citas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      sincronizar();
+      window.recibirCitas([...citas]);
+    }, err => {
+      console.error(err);
+      document.getElementById('citas-lista').innerHTML = '<div class="loading">Error al cargar las citas. Recarga la página.</div>';
+    });
+  });
+
+  window._fbCargarCitas = async () => [...citas];
+
+  window._fbGuardarCita = async (cita) => {
+    const lote = writeBatch(db);
+    lote.set(doc(collection(db, 'citas')), cita);
+    lote.set(doc(db, 'ocupadas', espacio(cita)), { fechaKey: cita.fechaKey, hora: cita.hora });
+    await lote.commit();
   };
 
-
-
-
-
-
-window._fbGuardarCita = async (cita) => {
-  await addDoc(collection(db, 'citas'), cita);
-};
-
-
-
-
-
-
-
-
   window._fbBorrarCita = async (id) => {
-    await deleteDoc(doc(db, 'citas', id));
+    const cita = citas.find(c => c.id === id);
+    const lote = writeBatch(db);
+    lote.delete(doc(db, 'citas', id));
+    if (cita) {
+      sincronizadas.delete(espacio(cita));
+      lote.delete(doc(db, 'ocupadas', espacio(cita)));
+    }
+    await lote.commit();
   };
 
   window._fbCompletarCita = async (id) => {
     await updateDoc(doc(db, 'citas', id), { completada: true });
   };
-
-  window._firebaseReady = true;
 </script>
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <script>
-const PASSWORD = 'yavid07';
 let todasLasCitas = [];
 let citaABorrar   = null;
 let filtroActual  = 'todas';
 let busquedaActual = '';
 
+
+
+
+
+
+
+
+
+
+
 // ── LOGIN ──
-function login() {
-  const val = document.getElementById('pwd-input').value;
-  if (val === PASSWORD) {
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('panel-screen').style.display = 'block';
-    iniciarPanel();
-  } else {
+async function login() {
+  const email = document.getElementById('email-input').value.trim();
+  const clave = document.getElementById('pwd-input').value;
+  try {
+    await window._fbEntrar(email, clave);
+  } catch (e) {
     const err = document.getElementById('login-error');
     err.style.display = 'block';
     setTimeout(() => err.style.display = 'none', 3000);
@@ -445,34 +528,67 @@ function login() {
 }
 
 function logout() {
-  document.getElementById('login-screen').style.display = 'flex';
-  document.getElementById('panel-screen').style.display = 'none';
-  document.getElementById('pwd-input').value = '';
+  window._fbSalir();
 }
 
 // ── PANEL ──
-async function iniciarPanel() {
-  // Fecha de hoy
-  const hoy = new Date();
-  document.getElementById('fecha-hoy').textContent = hoy.toLocaleDateString('es-PR', {
+function mostrarPanel(dentro) {
+  document.getElementById('login-screen').style.display = dentro ? 'none' : 'flex';
+  document.getElementById('panel-screen').style.display = dentro ? 'block' : 'none';
+  document.getElementById('pwd-input').value = '';
+  document.getElementById('fecha-hoy').textContent = new Date().toLocaleDateString('es-PR', {
     weekday:'long', year:'numeric', month:'long', day:'numeric'
   });
-
-  // Cargar citas
-  await cargarCitas();
-}
-
-async function cargarCitas() {
-  document.getElementById('citas-lista').innerHTML = '<div class="loading">Cargando citas…</div>';
-  try {
-    todasLasCitas = await window._fbCargarCitas();
-    actualizarEstadisticas();
-    renderCitas();
-  } catch (err) {
-    document.getElementById('citas-lista').innerHTML = '<div class="loading">Error al cargar las citas. Recarga la página.</div>';
-    console.error(err);
+  if (!dentro) {
+    todasLasCitas = [];
+    document.getElementById('citas-lista').innerHTML = '<div class="loading">Cargando citas…</div>';
   }
 }
+
+function recibirCitas(citas) {
+  todasLasCitas = citas;
+  actualizarEstadisticas();
+  renderCitas();
+}
+
+// Evita que un texto escrito por un cliente se ejecute como código
+function limpiar(cita) {
+  const copia = {};
+  for (const [k, v] of Object.entries(cita)) {
+    copia[k] = typeof v === 'string'
+      ? v.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
+      : v;
+  }
+  return copia;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function actualizarEstadisticas() {
   const hoy    = new Date();
@@ -579,7 +695,7 @@ function renderCitas() {
     renderAgenda();
   const hoy    = new Date();
   const keyHoy = fechaKey(hoy);
-  const citas  = getCitasFiltradas();
+  const citas  = getCitasFiltradas().map(limpiar);
   const lista  = document.getElementById('citas-lista');
 
   document.getElementById('citas-count').textContent = `${citas.length} cita${citas.length !== 1 ? 's' : ''}`;
